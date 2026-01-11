@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE hibernate-mapping PUBLIC
+    "-//Hibernate/Hibernate Mapping DTD 3.0//EN"
+    "http://www.hibernate.org/dtd/hibernate-mapping-3.0.dtd">
+
+<hibernate-mapping package="com.examen.parking.model">
+    
+    <!-- Mapping for the abstract Vehicule class -->
+    <class name="Vehicule" table="vehicules" abstract="true">
+        
+        <!-- Primary Key: matricule -->
+        <id name="matricule" column="matricule" type="string">
+            <generator class="assigned"/>
+        </id>
+        
+        <!-- Entry date timestamp -->
+        <property name="dateEntree" column="date_entree" type="timestamp">
+            <column name="date_entree" sql-type="TIMESTAMP" default="CURRENT_TIMESTAMP"/>
+        </property>
+        
+        <!-- Exit date timestamp (nullable) -->
+        <property name="dateSortie" column="date_sortie" type="timestamp">
+            <column name="date_sortie" sql-type="TIMESTAMP" not-null="false"/>
+        </property>
+        
+        <!-- Discriminator for inheritance: type column distinguishes Voiture/Moto -->
+        <discriminator column="type" type="string"/>
+        
+        <!-- Subclass: Voiture -->
+        <subclass name="Voiture" discriminator-value="Voiture">
+            <!-- No additional properties for Voiture -->
+        </subclass>
+        
+        <!-- Subclass: Moto -->
+        <subclass name="Moto" discriminator-value="Moto">
+            <!-- No additional properties for Moto -->
+        </subclass>
+        
+    </class>
+    
+</hibernate-mapping>

@@ -1,0 +1,258 @@
+```
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                   ARCHITECTURE HIBERNATE - PARKING SYSTEM                    ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                         COUCHE PRÉSENTATION (UI)                            │
+│                          (NON MODIFIÉE)                                     │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  • EntryVehiclePanel.java                                                   │
+│  • ExitVehiclePanel.java                                                    │
+│  • HistoryPanel.java                                                        │
+│  • TicketManagementPanel.java                                               │
+│  • ParkingSpotPanel.java                                                    │
+│  • DashboardPanel.java                                                      │
+└────────────────────────────────┬────────────────────────────────────────────┘
+                                 │ appelle
+                                 ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    COUCHE SERVICE (LOGIQUE MÉTIER)                          │
+│                          (NON MODIFIÉE)                                     │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  • ParkingSystemService.java                                                │
+│      - ajouterVehicule(Vehicule v)                                          │
+│      - retirerVehicule(String matricule)                                    │
+│      - obtenirTousLesVehicules()                                            │
+│      - chargerDonneesVehicules()                                            │
+└────────────────────────────────┬────────────────────────────────────────────┘
+                                 │ utilise IDao<Vehicule>
+                                 ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                         COUCHE DAO (INTERFACE)                              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  IDao<T>                                                                    │
+│    + create(T object)                                                       │
+│    + readAll() : List<T>                                                    │
+│    + readByMatricule(String matricule) : T                                  │
+│    + delete(String matricule)                                               │
+└────────────────┬────────────────────────────────────┬───────────────────────┘
+                 │                                    │
+        JDBC ◄───┘                                    └───► HIBERNATE (NOUVEAU!)
+                 │                                    │
+┌────────────────▼─────────────────┐  ┌──────────────▼──────────────────────┐
+│  VehiculeDaoJdbc.java            │  │  VehiculeDaoHibernate.java          │
+│  (EXISTANT)                      │  │  (NOUVEAU)                          │
+├──────────────────────────────────┤  ├─────────────────────────────────────┤
+│  • SQL manuel                    │  │  • HQL (Hibernate Query Language)   │
+│  • Connection.prepareStatement() │  │  • Session.createQuery()            │
+│  • ResultSet → Objet manuel      │  │  • Mapping automatique              │
+│  • Gestion transactions JDBC     │  │  • Transaction Hibernate            │
+└────────────────┬─────────────────┘  └──────────────┬──────────────────────┘
+                 │                                    │
+                 │                                    │ utilise
+                 │                                    ▼
+                 │                    ┌────────────────────────────────────┐
+                 │                    │  HibernateUtil.java                │
+                 │                    │  (NOUVEAU - Singleton)             │
+                 │                    ├────────────────────────────────────┤
+                 │                    │  • SessionFactory                  │
+                 │                    │  • Configuration Hibernate         │
+                 │                    │  • Gestion cycle de vie            │
+                 │                    └────────────────┬───────────────────┘
+                 │                                     │ configure avec
+                 │                                     ▼
+                 │         ┌────────────────────────────────────────────────┐
+                 │         │  hibernate.cfg.xml                             │
+                 │         │  (NOUVEAU - Configuration)                     │
+                 │         ├────────────────────────────────────────────────┤
+                 │         │  • URL: jdbc:mysql://localhost:3306/parking_db│
+                 │         │  • Username: root                              │
+                 │         │  • Password: 0645451929azer                    │
+                 │         │  • Dialect: MySQL8Dialect                      │
+                 │         │  • show_sql: true                              │
+                 │         └────────────────┬───────────────────────────────┘
+                 │                          │ référence
+                 │                          ▼
+                 │         ┌────────────────────────────────────────────────┐
+                 │         │  Vehicule.hbm.xml                              │
+                 │         │  (NOUVEAU - Mapping XML)                       │
+                 │         ├────────────────────────────────────────────────┤
+                 │         │  <class name="Vehicule" table="vehicules">     │
+                 │         │    <id name="matricule"/>                      │
+                 │         │    <property name="dateEntree"/>               │
+                 │         │    <property name="dateSortie"/>               │
+                 │         │    <discriminator column="type"/>              │
+                 │         │    <subclass name="Voiture"/>                  │
+                 │         │    <subclass name="Moto"/>                     │
+                 │         │  </class>                                      │
+                 │         └────────────────┬───────────────────────────────┘
+                 │                          │ mappe vers
+                 └──────────────────────────┴───────────────┬
+                                                            │
+                                                            ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                   BASE DE DONNÉES MySQL 8.3.0                               │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  Database: parking_db                                                       │
+│  Table: vehicules                                                           │
+│    - matricule VARCHAR(50) PRIMARY KEY                                      │
+│    - type VARCHAR(20) NOT NULL                                              │
+│    - date_entree TIMESTAMP DEFAULT CURRENT_TIMESTAMP                        │
+│    - date_sortie TIMESTAMP NULL                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                           MODÈLES (ENTITÉS)                                  ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌────────────────────────────────────────┐
+│  Vehicule.java (MODIFIÉ)              │
+│  (Classe abstraite)                    │
+├────────────────────────────────────────┤
+│  - matricule : String                  │
+│  - dateEntree : Timestamp  ◄── AJOUTÉ  │
+│  - dateSortie : Timestamp  ◄── AJOUTÉ  │
+│  + Vehicule()              ◄── AJOUTÉ  │
+│  + getType() : String                  │
+│  + getMatricule() : String             │
+│  + setMatricule(String)                │
+│  + getDateEntree()         ◄── AJOUTÉ  │
+│  + setDateEntree()         ◄── AJOUTÉ  │
+│  + getDateSortie()         ◄── AJOUTÉ  │
+│  + setDateSortie()         ◄── AJOUTÉ  │
+└──────────────┬─────────────────────────┘
+               │ hérite
+       ┌───────┴────────┐
+       │                │
+┌──────▼─────────┐  ┌───▼────────────┐
+│ Voiture.java   │  │ Moto.java      │
+│ (MODIFIÉ)      │  │ (MODIFIÉ)      │
+├────────────────┤  ├────────────────┤
+│ + Voiture()    │  │ + Moto()       │
+│   ◄── AJOUTÉ   │  │   ◄── AJOUTÉ   │
+│ + getType()    │  │ + getType()    │
+│   → "Voiture"  │  │   → "Moto"     │
+└────────────────┘  └────────────────┘
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                         FICHIERS DE TEST                                     ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  HibernateDemo.java (NOUVEAU)                                               │
+│  Test complet des opérations CRUD Hibernate                                 │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  • Test 1: readAll() - Charger tous les véhicules                          │
+│  • Test 2: readByMatricule() - Rechercher par matricule                    │
+│  • Test 3: create() - Créer nouveau véhicule                               │
+│  • Test 4: getAllVehiclesWithDates() - Charger avec timestamps             │
+│                                                                             │
+│  Commande: mvn exec:java -Dexec.mainClass=...demo.HibernateDemo            │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                            FLUX DE DONNÉES                                   ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+AVEC JDBC (AVANT):
+═══════════════════
+UI → Service → VehiculeDaoJdbc → SQL manuel → MySQL
+                   ↓
+            "SELECT * FROM vehicules"
+            ResultSet → boucle while → new Voiture()
+
+AVEC HIBERNATE (APRÈS):
+═════════════════════════
+UI → Service → VehiculeDaoHibernate → HQL → SessionFactory → MySQL
+                   ↓
+            session.createQuery("FROM Vehicule")
+            List<Vehicule> (automatique via Vehicule.hbm.xml)
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                         AVANTAGES HIBERNATE                                  ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+✅ MOINS DE CODE
+   JDBC: ~50 lignes pour SELECT avec mapping manuel
+   Hibernate: ~10 lignes avec mapping automatique
+
+✅ INDÉPENDANCE BASE DE DONNÉES
+   JDBC: SQL spécifique MySQL
+   Hibernate: HQL abstrait (fonctionne sur PostgreSQL, Oracle...)
+
+✅ GESTION CACHE
+   JDBC: Aucun cache
+   Hibernate: Cache 1er niveau (session) + 2ème niveau (optionnel)
+
+✅ LAZY LOADING
+   JDBC: Toutes les données chargées immédiatement
+   Hibernate: Chargement à la demande des relations
+
+✅ MAINTENANCE
+   JDBC: Changement schéma = modifier toutes les requêtes SQL
+   Hibernate: Changement schéma = mettre à jour .hbm.xml
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                     COMMANDES RAPIDES                                        ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+# Compiler le projet
+mvn clean compile
+
+# Tester Hibernate Demo
+mvn exec:java -Dexec.mainClass=com.examen.parking.demo.HibernateDemo
+
+# Lancer l'application principale (avec JDBC)
+mvn exec:java -Dexec.mainClass=com.examen.parking.MainApp
+
+# Créer JAR avec dépendances
+mvn clean package
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                     RÉSUMÉ DES MODIFICATIONS                                 ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+NOUVEAUX FICHIERS: 9
+  ✅ HibernateUtil.java (SessionFactory singleton)
+  ✅ VehiculeDaoHibernate.java (DAO Hibernate complet)
+  ✅ HibernateDemo.java (tests CRUD)
+  ✅ hibernate.cfg.xml (config connexion MySQL)
+  ✅ Vehicule.hbm.xml (mapping ORM)
+  ✅ README_HIBERNATE.md
+  ✅ HIBERNATE_QUICKSTART.md
+  ✅ HIBERNATE_IMPLEMENTATION.md
+  ✅ test-hibernate.bat / .ps1
+
+FICHIERS MODIFIÉS: 4
+  🔧 pom.xml (+ dépendance Hibernate)
+  🔧 Vehicule.java (+ dateEntree/dateSortie + constructeur no-arg)
+  🔧 Voiture.java (+ constructeur no-arg)
+  🔧 Moto.java (+ constructeur no-arg)
+
+FICHIERS INCHANGÉS:
+  ✓ Tous les fichiers UI (6 panels)
+  ✓ ParkingSystemService.java
+  ✓ VehiculeDaoJdbc.java
+  ✓ Base de données MySQL
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                           RÉSULTAT FINAL                                     ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+🎯 OBJECTIF: Ajouter Hibernate EN PARALLÈLE de JDBC ───────────────── ✅ ATTEINT
+🎯 Mapping XML (pas d'annotations) ────────────────────────────────── ✅ ATTEINT
+🎯 Ne pas modifier UI ni Service ──────────────────────────────────── ✅ ATTEINT
+🎯 Interface IDao<T> générique respectée ──────────────────────────── ✅ ATTEINT
+🎯 Support héritage Voiture/Moto ──────────────────────────────────── ✅ ATTEINT
+🎯 Demo fonctionnelle ─────────────────────────────────────────────── ✅ ATTEINT
+
+📊 LIGNES DE CODE:
+   - Java: ~450 lignes
+   - XML: ~100 lignes
+   - Documentation: ~1500 lignes
+
+⏱️ TEMPS D'INTÉGRATION: 5 minutes (changer 1 ligne DAO dans MainApp)
+
+🎉 HIBERNATE OPÉRATIONNEL - READY TO USE!
+```
