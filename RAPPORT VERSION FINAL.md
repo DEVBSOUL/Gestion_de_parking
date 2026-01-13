@@ -2,7 +2,7 @@
 ## Projet Java Avancé - 4IIR EMSI 2025-2026
 
 ---
-
+<img src="Images/WhatsApp Image 2026-01-13 at 13.27.20.jpeg" alt="Photo personnel" width="300"/>
 ## 📋 Table des Matières
 
 1. [Introduction Générale](#1-introduction-générale)
