@@ -1,6 +1,6 @@
 #  Application de Gestion de Parking
 ## Projet Java Avancé - 4IIR EMSI 2025-2026
-fait par : Soulaimane El younessi
+Fait par : Soulaimane El younessi
 
 ---
 <img src="Images/WhatsApp Image 2026-01-13 at 13.27.20.jpeg" alt="Photo personnel" width="300"/>
